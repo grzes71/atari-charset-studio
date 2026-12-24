@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.11.0 (2026-12-24)
+
+## What's Changed in PR #18 (feat: Add MADS source export)
+
+### 🚀 Features
+- feat: Add MADS source export (f0a1809)
+
+
+**Merged by:** @grzes71
+
+
 ## v1.10.0 (2026-12-24)
 
 ## What's Changed in PR #17 (feat: Add optional autosave and fix audit bugs)
