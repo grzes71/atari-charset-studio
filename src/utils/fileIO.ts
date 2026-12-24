@@ -2,20 +2,21 @@
  * File I/O utilities for importing and exporting Atari .fnt raw binary files.
  */
 
-export function exportFontBinary(bankData: Uint8Array, filename: string = 'charset.fnt'): void {
-  // Always ensure exactly 1024 bytes (or 2048 if double bank)
-  const bufferCopy = new Uint8Array(bankData.buffer.slice(bankData.byteOffset, bankData.byteOffset + bankData.byteLength));
-  const blob = new Blob([bufferCopy.buffer as ArrayBuffer], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
+export function downloadBinary(data: Uint8Array, filename: string): void {
+  const url = URL.createObjectURL(new Blob([new Uint8Array(data)], { type: 'application/octet-stream' }));
 
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename.endsWith('.fnt') ? filename : `${filename}.fnt`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
 
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function exportFontBinary(bankData: Uint8Array, filename: string = 'charset.fnt'): void {
+  downloadBinary(bankData, filename.endsWith('.fnt') ? filename : `${filename}.fnt`);
 }
 
 const FONT_EXTENSIONS = ['.fnt', '.rom', '.bin'];
