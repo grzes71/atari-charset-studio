@@ -347,11 +347,12 @@ W repozytorium skonfigurowany jest w pełni zautomatyzowany przepływ wydań CI/
 3. **Aktualizacja wersji i rejestru zmian:**
    * Automatycznie podbija wersję w `package.json` oraz `package-lock.json`.
    * Generuje i dołącza nowy wpis w pliku `CHANGELOG.md` z listą wprowadzonych zmian.
-   * Tworzy commit `chore: release vX.Y.Z [skip ci]` i wypycha go do gałęzi głównej.
+   * Tworzy commit `chore: release vX.Y.Z [skip ci]`.
 4. **Weryfikacja, Budowanie i Pakowanie:**
    * Uruchamia zestaw testów jednostkowych (`npm run test:run`).
    * Buduje zoptymalizowaną wersję produkcyjną (`npm run build`).
    * Pakuje zawartość katalogu `dist/` do archiwum zip: `atari-charset-studio-vX.Y.Z.zip`.
+   * Dopiero po udanych testach i budowaniu wypycha commit z nową wersją do gałęzi głównej.
 5. **Wdrożenie na GitHub Pages:**
    * Automatycznie publikuje najnowszą wersję z katalogu `dist/` na gałąź `gh-pages`.
    * Aktualizacja strony online [https://grzes71.github.io/atari-charset-studio/](https://grzes71.github.io/atari-charset-studio/) następuje bezobsługowo przy każdym wydaniu.
@@ -361,5 +362,7 @@ W repozytorium skonfigurowany jest w pełni zautomatyzowany przepływ wydań CI/
 ---
 
 ## 📜 Licencja
-Projekt udostępniony na licencji **MIT**. Dedykowany społeczności retrocomputingu i twórcom oprogramowania dla komputerów Atari 8-bit.
+Projekt udostępniony na licencji [**MIT**](LICENSE). Dedykowany społeczności retrocomputingu i twórcom oprogramowania dla komputerów Atari 8-bit.
+
+Dołączone fonty interfejsu (JetBrains Mono i Press Start 2P) są na licencji SIL Open Font License 1.1. Jej treść jest w katalogu [public/licenses](public/licenses).
 
