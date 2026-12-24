@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.13.0 (2026-12-24)
+
+## What's Changed in PR #20 (feat: Add 2x2 tile editor)
+
+### 🚀 Features
+- feat: Add 2x2 tile editor (75256da)
+
+
+**Merged by:** @grzes71
+
+
 ## v1.12.0 (2026-12-24)
 
 ## What's Changed in PR #19 (feat: Add .xex export)
