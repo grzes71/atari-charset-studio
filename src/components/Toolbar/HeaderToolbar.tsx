@@ -13,9 +13,11 @@ import {
   Save,
   FolderOpen,
 } from 'lucide-react';
+import { useStore } from 'zustand';
 import { useAppStore } from '../../store/appStore';
+import { autosave } from '../../store/autosave';
 import { exportFontBinary, importFontBinary } from '../../utils/fileIO';
-import { exportAtrViewFile, importAtrViewFile } from '../../utils/atrviewIO';
+import { exportAtrViewFile, getAtrViewExportWarnings } from '../../utils/atrviewIO';
 import { exportProjectFile, importAnyProjectFile } from '../../utils/projectIO';
 
 export const HeaderToolbar: React.FC = () => {
@@ -45,6 +47,16 @@ export const HeaderToolbar: React.FC = () => {
     undoStack,
     redoStack,
   } = useAppStore();
+
+  const autosaveState = useStore(autosave.store);
+  const autosaveTitle =
+    autosaveState.status === 'error'
+      ? 'Autozapis nie działa: przeglądarka odmówiła zapisu lub odczytu kopii. Zapisz projekt do pliku .json.'
+      : autosaveState.enabled
+      ? `Projekt zapisuje się w tej przeglądarce${
+          autosaveState.savedAt ? ` (ostatnio o ${autosaveState.savedAt.toLocaleTimeString('pl-PL')})` : ''
+        }. Wyłączenie usuwa zapisaną kopię.`
+      : 'Zapisuj projekt automatycznie w tej przeglądarce i przywracaj go po odświeżeniu strony';
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const atrviewInputRef = useRef<HTMLInputElement>(null);
@@ -84,6 +96,13 @@ export const HeaderToolbar: React.FC = () => {
 
   // Export entire project as Atari FontMaker .atrview
   const handleExportAtrView = () => {
+    const warnings = getAtrViewExportWarnings({ banks, screenRows });
+    if (
+      warnings.length > 0 &&
+      !confirm(`Format .atrview nie pomieści całego projektu:\n\n- ${warnings.join('\n- ')}\n\nZapisać mimo to?`)
+    ) {
+      return;
+    }
     const activeBank = banks[activeBankId];
     const baseName = activeBank ? activeBank.name.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() : 'atari_project';
     exportAtrViewFile(
@@ -97,8 +116,8 @@ export const HeaderToolbar: React.FC = () => {
     );
   };
 
-  // Handle native .json (or auto-detected) project file selection
-  const handleJsonFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle project file selection (.json or .atrview, detected from the content)
+  const handleProjectFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
       try {
@@ -127,21 +146,6 @@ export const HeaderToolbar: React.FC = () => {
         importFont(data, bankName);
       } catch (err: unknown) {
         alert(err instanceof Error ? err.message : 'Błąd podczas importu pliku .fnt.');
-      }
-      e.target.value = '';
-    }
-  };
-
-  // Handle .atrview file selection
-  const handleAtrViewFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      try {
-        const file = files[0];
-        const parsed = await importAtrViewFile(file);
-        importAtrViewProject(parsed);
-      } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Błąd podczas importu projektu .atrview.');
       }
       e.target.value = '';
     }
@@ -282,14 +286,14 @@ export const HeaderToolbar: React.FC = () => {
           ref={jsonInputRef}
           type="file"
           accept=".json,.acs.json,.atrview"
-          onChange={handleJsonFileChange}
+          onChange={handleProjectFileChange}
           className="hidden"
         />
         <input
           ref={atrviewInputRef}
           type="file"
           accept=".atrview,.json"
-          onChange={handleAtrViewFileChange}
+          onChange={handleProjectFileChange}
           className="hidden"
         />
         <input
@@ -327,6 +331,22 @@ export const HeaderToolbar: React.FC = () => {
             <span className="hidden sm:inline">.fnt</span>
           </button>
         </div>
+
+        {/* Autosave toggle */}
+        <label
+          title={autosaveTitle}
+          className={`flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium cursor-pointer select-none ${
+            autosaveState.status === 'error' ? 'text-red-400' : 'text-zinc-300'
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={autosaveState.enabled}
+            onChange={(e) => autosaveState.setEnabled(e.target.checked)}
+            className="rounded bg-zinc-800 border-zinc-700 accent-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+          />
+          <span>{autosaveState.status === 'error' ? 'Autozapis: błąd' : 'Autozapis'}</span>
+        </label>
       </div>
     </header>
   );

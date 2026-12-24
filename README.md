@@ -60,6 +60,7 @@
   * Dynamiczne dodawanie, usuwanie, przestawianie i wypełnianie wierszy.
 * 💾 **Wszechstronny Import i Eksport:**
   * **Natywny projekt JSON (`.json`):** Pełny zapis i odczyt projektu (wszystkie banki, cała Display List, kolory wierszy, stan edytora).
+  * **Autozapis (opcja):** Po zaznaczeniu pola *Autozapis* projekt zapisuje się w pamięci przeglądarki i wraca po odświeżeniu strony. Wyłączenie opcji usuwa zapisaną kopię.
   * **Kompatybilność z Atari FontMaker (`.atrview`):** Bezproblemowa wymiana projektów z popularnym narzędziem fontmaker.
   * **Surowe pliki binarne (`.fnt` / `.rom` / `.bin`):** 1024-bajtowe zrzuty zestawów znaków dla assemblerów (MADS, Mac/65, CC65).
   * **Drag & Drop:** Inteligentne wczytywanie upuszczonych plików `.json`, `.atrview` oraz `.fnt`.
@@ -151,7 +152,7 @@ Aplikacja uruchomi się lokalnie pod adresem: **[http://localhost:3000](http://l
   * **Wczytaj .atrview:** Wczytuje projekty zapisane w Atari FontMaker.
 * **Pojedyncze Pliki Binarne (.fnt / .rom):**
   * **Pobierz .fnt:** Zapisuje aktywny bank jako surowy zrzut binarny 1024B (128 znaków x 8 bajtów).
-  * **Wczytaj .fnt:** Tworzy nowy bank ze wskazanego pliku binarnego.
+  * **Wczytaj .fnt:** Tworzy nowy bank ze wskazanego pliku binarnego. Font 2048 B wczytuje się jako dwa banki.
 
 ---
 
@@ -226,7 +227,7 @@ Natywny format projektu charakteryzuje się czytelną strukturą, w której dane
 
 | Tryb ANTIC | Typ | Kolumny x Wiersze | Rozdzielczość Znaku | Liczba Kolorów | Odwzorowanie Bitów |
 |---|---|---|---|---|---|
-| **Antic 2** | Hires Text | 40 x 24 | 8 x 8 pikseli | 2 kolory | 1 bit/px (`0`=COLBAK, `1`=COLPF2). Bit 7 kodu znaku odwraca kolory. |
+| **Antic 2** | Hires Text | 40 x 24 | 8 x 8 pikseli | 2 kolory | 1 bit/px (`0`=COLPF2, `1`=odcień COLPF2 z jasnością COLPF1). Bit 7 kodu znaku odwraca kolory. COLBAK to na Atari kolor ramki ekranu. |
 | **Antic 4** | Multicolor Text | 40 x 24 | 4 x 8 pikseli | do 5 kolorów | 2 bity/px (`00`=COLBAK, `01`=COLPF0, `10`=COLPF1, `11`=COLPF2/3). |
 | **Antic 5** | Multicolor Double | 40 x 12 | 4 x 16 pikseli | do 5 kolorów | 2 bity/px, każda z 8 linii glifu rysowana dwukrotnie w pionie. |
 

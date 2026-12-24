@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Palette, Sliders } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
-import { ColorRegisters } from '../../types';
+import { ColorRegisters, PaletteApplyMode } from '../../types';
 import {
   atariByteToHex,
   getHue,
@@ -14,7 +14,9 @@ export const ColorPalette: React.FC = () => {
   const {
     colorRegisters,
     setColorRegister,
+    setColorRegisters,
     paletteApplyMode,
+    setPaletteApplyMode,
     selectedRowIndex,
     banks,
     screenRows,
@@ -29,20 +31,14 @@ export const ColorPalette: React.FC = () => {
   const activeBank = activeRow ? banks[activeRow.bankId] : null;
 
   const registersList: { key: keyof ColorRegisters; label: string; desc: string }[] = [
-    { key: 'COLBAK', label: 'COLBAK ($00)', desc: 'Tło (Background / Bit 00)' },
+    { key: 'COLBAK', label: 'COLBAK ($00)', desc: 'Tło (Bit 00), ramka w Antic 2' },
     { key: 'COLPF0', label: 'COLPF0 ($01)', desc: 'Kolor pola 0 (Bit 01)' },
-    { key: 'COLPF1', label: 'COLPF1 ($02)', desc: 'Kolor pola 1 (Bit 10)' },
-    { key: 'COLPF2', label: 'COLPF2 ($03)', desc: 'Kolor pola 2 (Bit 11 / Hires)' },
+    { key: 'COLPF1', label: 'COLPF1 ($02)', desc: 'Bit 10, jasność pikseli Antic 2' },
+    { key: 'COLPF2', label: 'COLPF2 ($03)', desc: 'Bit 11, tło w Antic 2' },
     { key: 'COLPF3', label: 'COLPF3 ($04)', desc: 'Kolor pola 3 (5. kolor)' },
   ];
 
   // Presets
-  const applyPreset = (preset: ColorRegisters) => {
-    Object.entries(preset).forEach(([key, val]) => {
-      setColorRegister(key as keyof ColorRegisters, val);
-    });
-  };
-
   const presets: { name: string; registers: ColorRegisters }[] = [
     {
       name: 'Klasyczny Atari Blue',
@@ -54,11 +50,11 @@ export const ColorPalette: React.FC = () => {
     },
     {
       name: 'Green Phosphor Matrix',
-      registers: { COLBAK: 0x00, COLPF0: 0xc4, COLPF1: 0xcc, COLPF2: 0xca, COLPF3: 0xce },
+      registers: { COLBAK: 0x00, COLPF0: 0xc8, COLPF1: 0xcc, COLPF2: 0xc2, COLPF3: 0xce },
     },
     {
       name: 'Amber CRT',
-      registers: { COLBAK: 0x00, COLPF0: 0x14, COLPF1: 0x1c, COLPF2: 0x18, COLPF3: 0x26 },
+      registers: { COLBAK: 0x00, COLPF0: 0x18, COLPF1: 0x1c, COLPF2: 0x12, COLPF3: 0x26 },
     },
   ];
 
@@ -71,13 +67,17 @@ export const ColorPalette: React.FC = () => {
           <h2 className="text-sm font-semibold text-zinc-100 uppercase tracking-wide">
             Rejestry Kolorów Atari (GTIA)
           </h2>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
-            {paletteApplyMode === 'currentRow'
-              ? `Wiersz #${selectedRowIndex}`
-              : paletteApplyMode === 'bankRows'
-              ? `Wiersze banku (${activeBank?.name || 'Bank'})`
-              : 'Całość ekranu'}
-          </span>
+          <select
+            value={paletteApplyMode}
+            onChange={(e) => setPaletteApplyMode(e.target.value as PaletteApplyMode)}
+            aria-label="Zakres zmiany kolorów"
+            title="Które wiersze zmienia wybór koloru lub presetu"
+            className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer max-w-[220px]"
+          >
+            <option value="currentRow">Wiersz #{selectedRowIndex}</option>
+            <option value="bankRows">Wiersze banku ({activeBank?.name || 'Bank'})</option>
+            <option value="all">Całość ekranu</option>
+          </select>
         </div>
 
         {/* Preset selector */}
@@ -86,7 +86,7 @@ export const ColorPalette: React.FC = () => {
           {presets.map((p) => (
             <button
               key={p.name}
-              onClick={() => applyPreset(p.registers)}
+              onClick={() => setColorRegisters(p.registers)}
               className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 hover:text-amber-400 transition"
               title={p.name}
             >
@@ -125,7 +125,7 @@ export const ColorPalette: React.FC = () => {
                   style={{ backgroundColor: hex }}
                 />
               </div>
-              <span className="text-[9px] text-zinc-400 mt-1 truncate">{desc}</span>
+              <span className="text-[9px] text-zinc-400 mt-1 truncate" title={desc}>{desc}</span>
             </button>
           );
         })}

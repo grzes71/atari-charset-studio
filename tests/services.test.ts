@@ -46,13 +46,13 @@ describe('ColorConverter', () => {
   };
 
   it('should resolve Antic 2 colors with and without inversion', () => {
-    // Normal (charCode < 128): bit 0 -> COLBAK, bit 1 -> COLPF2
-    expect(ColorConverter.getAtariColorForPixel(2, registers, 0, 0)).toBe(0x00);
-    expect(ColorConverter.getAtariColorForPixel(2, registers, 1, 0)).toBe(0x94);
+    // Normal (charCode < 128): bit 0 -> COLPF2, bit 1 -> COLPF2 hue with COLPF1 luminance
+    expect(ColorConverter.getAtariColorForPixel(2, registers, 0, 0)).toBe(0x94);
+    expect(ColorConverter.getAtariColorForPixel(2, registers, 1, 0)).toBe(0x9a);
 
-    // Inverse (charCode >= 128): bit 0 -> COLPF2, bit 1 -> COLBAK
-    expect(ColorConverter.getAtariColorForPixel(2, registers, 0, 128)).toBe(0x94);
-    expect(ColorConverter.getAtariColorForPixel(2, registers, 1, 128)).toBe(0x00);
+    // Inverse (charCode >= 128): swapped
+    expect(ColorConverter.getAtariColorForPixel(2, registers, 0, 128)).toBe(0x9a);
+    expect(ColorConverter.getAtariColorForPixel(2, registers, 1, 128)).toBe(0x94);
   });
 
   it('should resolve Antic 4/5 multicolor 5th color when bit 7 is set', () => {
