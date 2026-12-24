@@ -17,7 +17,7 @@ import { useStore } from 'zustand';
 import { useAppStore } from '../../store/appStore';
 import { autosave } from '../../store/autosave';
 import { exportFontBinary, importFontBinary } from '../../utils/fileIO';
-import { exportAtrViewFile, importAtrViewFile } from '../../utils/atrviewIO';
+import { exportAtrViewFile, getAtrViewExportWarnings } from '../../utils/atrviewIO';
 import { exportProjectFile, importAnyProjectFile } from '../../utils/projectIO';
 
 export const HeaderToolbar: React.FC = () => {
@@ -96,6 +96,13 @@ export const HeaderToolbar: React.FC = () => {
 
   // Export entire project as Atari FontMaker .atrview
   const handleExportAtrView = () => {
+    const warnings = getAtrViewExportWarnings({ banks, screenRows });
+    if (
+      warnings.length > 0 &&
+      !confirm(`Format .atrview nie pomieści całego projektu:\n\n- ${warnings.join('\n- ')}\n\nZapisać mimo to?`)
+    ) {
+      return;
+    }
     const activeBank = banks[activeBankId];
     const baseName = activeBank ? activeBank.name.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() : 'atari_project';
     exportAtrViewFile(
@@ -109,8 +116,8 @@ export const HeaderToolbar: React.FC = () => {
     );
   };
 
-  // Handle native .json (or auto-detected) project file selection
-  const handleJsonFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle project file selection (.json or .atrview, detected from the content)
+  const handleProjectFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
       try {
@@ -139,21 +146,6 @@ export const HeaderToolbar: React.FC = () => {
         importFont(data, bankName);
       } catch (err: unknown) {
         alert(err instanceof Error ? err.message : 'Błąd podczas importu pliku .fnt.');
-      }
-      e.target.value = '';
-    }
-  };
-
-  // Handle .atrview file selection
-  const handleAtrViewFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      try {
-        const file = files[0];
-        const parsed = await importAtrViewFile(file);
-        importAtrViewProject(parsed);
-      } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Błąd podczas importu projektu .atrview.');
       }
       e.target.value = '';
     }
@@ -294,14 +286,14 @@ export const HeaderToolbar: React.FC = () => {
           ref={jsonInputRef}
           type="file"
           accept=".json,.acs.json,.atrview"
-          onChange={handleJsonFileChange}
+          onChange={handleProjectFileChange}
           className="hidden"
         />
         <input
           ref={atrviewInputRef}
           type="file"
           accept=".atrview,.json"
-          onChange={handleAtrViewFileChange}
+          onChange={handleProjectFileChange}
           className="hidden"
         />
         <input

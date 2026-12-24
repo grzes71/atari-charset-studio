@@ -18,20 +18,27 @@ export function exportFontBinary(bankData: Uint8Array, filename: string = 'chars
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export async function importFontBinary(file: File): Promise<Uint8Array> {
-  const arrayBuffer = await file.arrayBuffer();
-  const rawBytes = new Uint8Array(arrayBuffer);
+const FONT_EXTENSIONS = ['.fnt', '.rom', '.bin'];
 
+/**
+ * Reads a raw font file. Returns 1024 bytes (shorter fonts are padded) or 2048 bytes.
+ */
+export async function importFontBinary(file: File): Promise<Uint8Array> {
+  const name = file.name.toLowerCase();
+  if (!FONT_EXTENSIONS.some((ext) => name.endsWith(ext))) {
+    throw new Error(`Plik „${file.name}” nie jest fontem. Obsługiwane rozszerzenia: ${FONT_EXTENSIONS.join(', ')}.`);
+  }
+
+  const rawBytes = new Uint8Array(await file.arrayBuffer());
   if (rawBytes.length === 0) {
     throw new Error('Plik jest pusty.');
   }
+  if (rawBytes.length === 2048) return rawBytes;
+  if (rawBytes.length > 1024 || rawBytes.length % 8 !== 0) {
+    throw new Error(`Plik fontu ma ${rawBytes.length} bajtów. Obsługiwane są fonty 1024 B i 2048 B (lub krótsze, po 8 bajtów na znak).`);
+  }
 
-  // Create a standard 1024-byte buffer (or up to 2048 if large font)
-  const targetLength = rawBytes.length >= 2048 ? 2048 : 1024;
-  const result = new Uint8Array(targetLength);
-
-  const bytesToCopy = Math.min(rawBytes.length, targetLength);
-  result.set(rawBytes.subarray(0, bytesToCopy));
-
+  const result = new Uint8Array(1024);
+  result.set(rawBytes);
   return result;
 }

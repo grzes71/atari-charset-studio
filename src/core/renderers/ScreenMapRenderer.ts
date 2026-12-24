@@ -41,7 +41,10 @@ export class ScreenMapRenderer {
     const rowWidth = 40 * 8 * scale;
     const rowHeight = (isDoubleHeight ? 16 : 8) * scale;
 
-    ctx.clearRect(0, 0, rowWidth, rowHeight);
+    // Paint the background once and skip its pixels below.
+    const background = ColorConverter.getHexForPixel(mode, registers, 0);
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, rowWidth, rowHeight);
 
     for (let col = 0; col < 40; col++) {
       const charCode = charData[col] || 0;
@@ -51,19 +54,20 @@ export class ScreenMapRenderer {
 
       for (let r = 0; r < 8; r++) {
         const byte = bank.data[offset + r] || 0;
-        const startY = r * pixelHeight;
+        // Snap edges to whole canvas pixels: fractional scales would leave blurry seams.
+        const top = Math.round(r * pixelHeight);
+        const bottom = Math.round((r + 1) * pixelHeight);
 
         for (let c = 0; c < pixelCols; c++) {
           const val = !isMulticolor ? getBit(byte, c) : getBitPair(byte, c);
           const hex = ColorConverter.getHexForPixel(mode, registers, val, charCode);
 
+          if (hex === background) continue;
+
+          const left = Math.round(startX + c * pixelWidth);
+          const right = Math.round(startX + (c + 1) * pixelWidth);
           ctx.fillStyle = hex;
-          ctx.fillRect(
-            startX + c * pixelWidth,
-            startY,
-            pixelWidth,
-            pixelHeight
-          );
+          ctx.fillRect(left, top, right - left, bottom - top);
         }
       }
 

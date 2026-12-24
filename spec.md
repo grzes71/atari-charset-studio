@@ -39,8 +39,9 @@
 ### Obsługa Trybów Znakowych
 * **Antic 2 (Hires Text - 40 kolumn, 8x8 pikseli na znak):**
   * 1 bit = 1 piksel (rozdzielczość znaku 8x8).
-  * Bit `0` -> kolor tła (`COLBAK`).
-  * Bit `1` -> kolor znaku (`COLPF2` lub `COLPF1` w zależności od konfiguracji rejestrów).
+  * Bit `0` -> kolor tła (`COLPF2`).
+  * Bit `1` -> kolor znaku: odcień z `COLPF2`, jasność z `COLPF1`.
+  * `COLBAK` jest na Atari kolorem ramki ekranu.
   * Kody znaków 128–255 (z ustawionym bitem 7): inwersja wideo (odwrócenie kolorów tła i znaku).
 * **Antic 4 (Multicolor Text - 40 kolumn, 4x8 pikseli na znak):**
   * 2 bity = 1 piksel o podwójnej szerokości (rozdzielczość znaku 4x8).

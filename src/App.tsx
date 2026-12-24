@@ -16,6 +16,9 @@ export const App: React.FC = () => {
   // Global Keyboard Shortcuts (Undo / Redo)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // While text is being typed, Ctrl+Z / Ctrl+Y belong to the text field.
+      if (e.target instanceof HTMLInputElement && e.target.type === 'text' && e.target.value !== '') return;
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) {

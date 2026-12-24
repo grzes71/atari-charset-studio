@@ -13,7 +13,7 @@ import { getDefaultRomFontCopy } from '../utils/defaultRomFont';
 import { GlyphManipulator } from '../core/services/GlyphManipulator';
 
 interface HistorySnapshot {
-  banks: Record<string, Uint8Array>; // cloned buffers
+  banks: Record<string, CharacterBank>; // cloned buffers
   screenRows: {
     id: string;
     mode: AnticMode;
@@ -60,6 +60,7 @@ export interface AppState {
   setRowPalette: (rowIndex: number, registers: ColorRegisters) => void;
 
   setColorRegister: (register: keyof ColorRegisters, val: number) => void;
+  setColorRegisters: (registers: Partial<ColorRegisters>) => void;
 
   // Glyph editing
   setGlyphPixel: (x: number, y: number, value?: number) => void;
@@ -150,9 +151,9 @@ function cloneHistorySnapshot(state: {
   selectedCharIndex: number;
   colorRegisters: ColorRegisters;
 }): HistorySnapshot {
-  const bankCopies: Record<string, Uint8Array> = {};
+  const bankCopies: Record<string, CharacterBank> = {};
   for (const [id, bank] of Object.entries(state.banks)) {
-    bankCopies[id] = new Uint8Array(bank.data);
+    bankCopies[id] = { ...bank, data: new Uint8Array(bank.data) };
   }
   const rowCopies = state.screenRows.map((r) => ({
     id: r.id,
@@ -168,6 +169,23 @@ function cloneHistorySnapshot(state: {
     activeBankId: state.activeBankId,
     selectedCharIndex: state.selectedCharIndex,
     colorRegisters: { ...state.colorRegisters },
+  };
+}
+
+/**
+ * State to restore from a snapshot. The row selection stays where it is (if that row still
+ * exists) and the palette panel follows the selected row.
+ */
+function restoreHistorySnapshot(snapshot: HistorySnapshot, selectedRowIndex: number) {
+  const { banks, screenRows, activeBankId, selectedCharIndex, colorRegisters } = cloneHistorySnapshot(snapshot);
+  const rowIndex = Math.max(0, Math.min(selectedRowIndex, screenRows.length - 1));
+  return {
+    banks,
+    screenRows,
+    activeBankId,
+    selectedCharIndex,
+    selectedRowIndex: rowIndex,
+    colorRegisters: { ...(screenRows[rowIndex]?.colorRegisters ?? colorRegisters) },
   };
 }
 
@@ -265,55 +283,24 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  setColorRegister: (register, val) => {
-    const { screenRows, selectedRowIndex, paletteApplyMode, activeBankId } = get();
-    const normalizedVal = val & 0xff;
-    const newGlobalRegisters = {
-      ...get().colorRegisters,
-      [register]: normalizedVal,
+  setColorRegister: (register, val) => get().setColorRegisters({ [register]: val & 0xff }),
+
+  setColorRegisters: (registers) => {
+    const { screenRows, selectedRowIndex, paletteApplyMode, activeBankId, snapshotHistory } = get();
+    snapshotHistory();
+    const targetBank = screenRows[selectedRowIndex]?.bankId || activeBankId;
+
+    const isTarget = (r: ScreenRow, idx: number) => {
+      if (paletteApplyMode === 'all') return true;
+      if (paletteApplyMode === 'bankRows') return r.bankId === targetBank;
+      return idx === selectedRowIndex;
     };
 
-    const activeRow = screenRows[selectedRowIndex];
-    const targetBank = activeRow?.bankId || activeBankId;
-
-    const updatedRows = screenRows.map((r, idx) => {
-      if (paletteApplyMode === 'all') {
-        return {
-          ...r,
-          colorRegisters: {
-            ...r.colorRegisters,
-            [register]: normalizedVal,
-          },
-        };
-      } else if (paletteApplyMode === 'bankRows') {
-        if (r.bankId === targetBank) {
-          return {
-            ...r,
-            colorRegisters: {
-              ...r.colorRegisters,
-              [register]: normalizedVal,
-            },
-          };
-        }
-        return r;
-      } else {
-        // 'currentRow'
-        if (idx === selectedRowIndex) {
-          return {
-            ...r,
-            colorRegisters: {
-              ...r.colorRegisters,
-              [register]: normalizedVal,
-            },
-          };
-        }
-        return r;
-      }
-    });
-
     set((state) => ({
-      colorRegisters: newGlobalRegisters,
-      screenRows: updatedRows,
+      colorRegisters: { ...state.colorRegisters, ...registers },
+      screenRows: screenRows.map((r, idx) =>
+        isTarget(r, idx) ? { ...r, colorRegisters: { ...r.colorRegisters, ...registers } } : r
+      ),
       revision: state.revision + 1,
     }));
   },
@@ -330,36 +317,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { undoStack, redoStack } = get();
     if (undoStack.length === 0) return;
 
-    const previous = undoStack[undoStack.length - 1];
     const current = cloneHistorySnapshot(get());
-
-    // Restore state from snapshot
-    const restoredBanks: Record<string, CharacterBank> = {};
-    for (const [id, data] of Object.entries(previous.banks)) {
-      restoredBanks[id] = {
-        id,
-        name: get().banks[id]?.name || id,
-        data: new Uint8Array(data),
-      };
-    }
-
-    const restoredRows: ScreenRow[] = previous.screenRows.map((r) => ({
-      id: r.id,
-      mode: r.mode,
-      bankId: r.bankId,
-      charData: new Uint8Array(r.charData),
-      colorRegisters: { ...(r.colorRegisters || previous.colorRegisters) },
-    }));
-
-    const restoredActiveRow = restoredRows[previous.selectedCharIndex] || restoredRows[0];
-    const targetColors = restoredActiveRow?.colorRegisters || previous.colorRegisters;
-
     set({
-      banks: restoredBanks,
-      screenRows: restoredRows,
-      activeBankId: previous.activeBankId,
-      selectedCharIndex: previous.selectedCharIndex,
-      colorRegisters: targetColors,
+      ...restoreHistorySnapshot(undoStack[undoStack.length - 1], get().selectedRowIndex),
       undoStack: undoStack.slice(0, -1),
       redoStack: [...redoStack, current],
       revision: get().revision + 1,
@@ -370,41 +330,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { undoStack, redoStack } = get();
     if (redoStack.length === 0) return;
 
-    const next = redoStack[redoStack.length - 1];
     const current = cloneHistorySnapshot(get());
-
-    const restoredBanks: Record<string, CharacterBank> = {};
-    for (const [id, data] of Object.entries(next.banks)) {
-      restoredBanks[id] = {
-        id,
-        name: get().banks[id]?.name || id,
-        data: new Uint8Array(data),
-      };
-    }
-
-    const restoredRows: ScreenRow[] = next.screenRows.map((r) => ({
-      id: r.id,
-      mode: r.mode,
-      bankId: r.bankId,
-      charData: new Uint8Array(r.charData),
-      colorRegisters: { ...(r.colorRegisters || next.colorRegisters) },
-    }));
-
-    const restoredActiveRow = restoredRows[next.selectedCharIndex] || restoredRows[0];
-    const targetColors = restoredActiveRow?.colorRegisters || next.colorRegisters;
-
     set({
-      banks: restoredBanks,
-      screenRows: restoredRows,
-      activeBankId: next.activeBankId,
-      selectedCharIndex: next.selectedCharIndex,
-      colorRegisters: targetColors,
+      ...restoreHistorySnapshot(redoStack[redoStack.length - 1], get().selectedRowIndex),
       undoStack: [...undoStack, current],
       redoStack: redoStack.slice(0, -1),
       revision: get().revision + 1,
     });
   },
-
 
   setGlyphPixel: (x, y, value) => {
     const { banks, activeBankId, selectedCharIndex, activeColorBitPair, paintTool } = get();
@@ -578,9 +511,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (screenRows.length <= 1 || rowIndex < 0 || rowIndex >= screenRows.length) return;
     snapshotHistory();
     const updated = screenRows.filter((_, i) => i !== rowIndex);
+    const selected = get().selectedRowIndex;
+    const newSelected = Math.min(rowIndex < selected ? selected - 1 : selected, updated.length - 1);
     set({
       screenRows: updated,
-      selectedRowIndex: Math.min(get().selectedRowIndex, updated.length - 1),
+      selectedRowIndex: newSelected,
+      colorRegisters: { ...updated[newSelected].colorRegisters },
       revision: get().revision + 1,
     });
   },
@@ -599,6 +535,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       screenRows: updated,
       selectedRowIndex: target,
+      colorRegisters: { ...updated[target].colorRegisters },
       revision: get().revision + 1,
     });
   },
@@ -663,6 +600,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const id = `bank-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const bankName = name || `Bank ${Object.keys(get().banks).length + 1}`;
     const bankData = data ? new Uint8Array(data) : new Uint8Array(1024);
+    get().snapshotHistory();
 
     set((state) => ({
       banks: {
@@ -678,7 +616,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteBank: (bankId) => {
     const { banks, activeBankId } = get();
     const bankIds = Object.keys(banks);
-    if (bankIds.length <= 1) return; // Keep at least one bank
+    if (bankIds.length <= 1 || !banks[bankId]) return; // Keep at least one bank
+    get().snapshotHistory();
 
     const updated = { ...banks };
     delete updated[bankId];
@@ -702,6 +641,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { banks } = get();
     const source = banks[bankId];
     if (!source) return;
+    get().snapshotHistory();
 
     const newId = `bank-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const newBank: CharacterBank = {
@@ -721,6 +661,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   renameBank: (bankId, name) => {
+    if (!get().banks[bankId]) return;
+    get().snapshotHistory();
     set((state) => {
       const bank = state.banks[bankId];
       if (!bank) return state;
@@ -751,20 +693,26 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   importFont: (data, name) => {
-    const id = `bank-${Date.now()}`;
-    const bankName = name || `Imported Font ${Object.keys(get().banks).length + 1}`;
-    const bankData = new Uint8Array(1024);
-    bankData.set(data.subarray(0, 1024));
+    get().snapshotHistory();
+    const baseName = name || `Imported Font ${Object.keys(get().banks).length + 1}`;
+    // A bank holds 128 characters, so a 2048-byte font becomes two banks.
+    const parts = data.length > 1024 ? 2 : 1;
+    const newBanks: Record<string, CharacterBank> = {};
 
+    for (let i = 0; i < parts; i++) {
+      const id = `bank-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}`;
+      const bankData = new Uint8Array(1024);
+      bankData.set(data.subarray(i * 1024, (i + 1) * 1024));
+      newBanks[id] = { id, name: parts > 1 ? `${baseName} (${i + 1})` : baseName, data: bankData };
+    }
+
+    const firstId = Object.keys(newBanks)[0];
     set((state) => ({
-      banks: {
-        ...state.banks,
-        [id]: { id, name: bankName, data: bankData },
-      },
-      activeBankId: id,
+      banks: { ...state.banks, ...newBanks },
+      activeBankId: firstId,
       revision: state.revision + 1,
     }));
-    return id;
+    return firstId;
   },
 
   importProject: (project) => {
@@ -797,17 +745,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
 
     const editorState = project.editorState;
+    const rows = newRows.length > 0 ? newRows : get().screenRows;
+    const rowIndex = Math.min(editorState?.selectedRowIndex ?? 0, rows.length - 1);
 
     set((state) => ({
       banks: newBanks,
       activeBankId,
-      screenRows: newRows.length > 0 ? newRows : state.screenRows,
-      colorRegisters: { ...(project.colorRegisters || DEFAULT_COLOR_REGISTERS) },
+      screenRows: rows,
+      colorRegisters: { ...rows[rowIndex].colorRegisters },
       paletteApplyMode: project.paletteApplyMode || state.paletteApplyMode,
-      selectedRowIndex: Math.min(
-        editorState?.selectedRowIndex ?? 0,
-        (newRows.length > 0 ? newRows : state.screenRows).length - 1
-      ),
+      selectedRowIndex: rowIndex,
       selectedColIndex: editorState?.selectedColIndex ?? 0,
       selectedCharIndex: editorState?.selectedCharIndex ?? 0,
       activeColorBitPair: editorState?.activeColorBitPair ?? state.activeColorBitPair,

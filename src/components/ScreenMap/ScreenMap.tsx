@@ -17,11 +17,12 @@ import { atariByteToHex } from '../../utils/atariColorLUT';
 interface RowCanvasProps {
   rowIndex: number;
   scale?: number;
+  /** True while a brush stroke is in progress; shared by all rows so a stroke can cross them. */
+  strokeRef: React.MutableRefObject<boolean>;
 }
 
-const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5 }) => {
+const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5, strokeRef }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isPainting, setIsPainting] = useState(false);
 
   const {
     screenRows,
@@ -99,17 +100,17 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5 }) => {
     if (e.button !== 0) return; // Malowanie tylko lewym przyciskiem myszy
 
     setSelectedCell(rowIndex, col);
-    snapshotHistory();
-    setIsPainting(true);
 
     if (screenPaintMode === 'glyph') {
+      snapshotHistory();
+      strokeRef.current = true;
       const charCode = isInverseActive ? selectedCharIndex | 0x80 : selectedCharIndex;
       setScreenChar(rowIndex, col, charCode);
     }
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isPainting || screenPaintMode !== 'glyph') return;
+    if (!strokeRef.current || screenPaintMode !== 'glyph') return;
     const col = getColFromEvent(e);
     if (col === null) return;
 
@@ -117,9 +118,6 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5 }) => {
     const charCode = isInverseActive ? selectedCharIndex | 0x80 : selectedCharIndex;
     setScreenChar(rowIndex, col, charCode);
   };
-
-  const handleMouseUp = () => setIsPainting(false);
-  const handleMouseLeave = () => setIsPainting(false);
 
   if (!row || !bank) return null;
 
@@ -133,8 +131,6 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5 }) => {
       height={height}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseLeave}
       onContextMenu={(e) => e.preventDefault()}
       className="cursor-crosshair block"
       style={{
@@ -148,6 +144,7 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5 }) => {
 };
 
 export const ScreenMap: React.FC = () => {
+  const strokeRef = useRef(false);
   const [textInput, setTextInput] = useState('');
   const [viewTab, setViewTab] = useState<'screen' | 'displayList'>('screen');
   const [zoomScale, setZoomScale] = useState<number>(2.5); // Default 125% (800px)
@@ -176,6 +173,19 @@ export const ScreenMap: React.FC = () => {
   } = useAppStore();
 
   const activeRow = screenRows[selectedRowIndex];
+
+  // A stroke ends wherever the button is released, also outside the map.
+  useEffect(() => {
+    const endStroke = () => {
+      strokeRef.current = false;
+    };
+    window.addEventListener('mouseup', endStroke);
+    window.addEventListener('blur', endStroke);
+    return () => {
+      window.removeEventListener('mouseup', endStroke);
+      window.removeEventListener('blur', endStroke);
+    };
+  }, []);
 
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -399,7 +409,7 @@ export const ScreenMap: React.FC = () => {
                       isSelected ? 'ring-1 ring-inset ring-amber-400/70 z-10' : ''
                     }`}
                   >
-                    <RowCanvas rowIndex={idx} scale={zoomScale} />
+                    <RowCanvas rowIndex={idx} scale={zoomScale} strokeRef={strokeRef} />
                   </div>
                 );
               })}
@@ -523,7 +533,7 @@ export const ScreenMap: React.FC = () => {
 
               {/* Row Canvas Render */}
               <div className="flex-1 flex justify-center overflow-x-auto">
-                <RowCanvas rowIndex={idx} scale={zoomScale} />
+                <RowCanvas rowIndex={idx} scale={zoomScale} strokeRef={strokeRef} />
               </div>
             </div>
           ))}

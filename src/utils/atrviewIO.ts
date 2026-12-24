@@ -152,7 +152,8 @@ export function parseAtrView(jsonStr: string): ParsedAtrView {
 
   const colbak = colorBytes[1] ?? 0x00;
   const colpf0 = colorBytes[2] ?? 0x28;
-  const colpf1 = colorBytes[3] ?? 0xca;
+  // Byte 0 is the text luminance of mode 2, which the hardware reads from COLPF1.
+  const colpf1 = (defaultMode === 2 ? colorBytes[0] : colorBytes[3]) ?? 0xca;
   const colpf2 = colorBytes[4] ?? 0x94;
   const colpf3 = colorBytes[5] ?? 0x46;
 
@@ -238,6 +239,54 @@ export function parseAtrView(jsonStr: string): ParsedAtrView {
   };
 }
 
+const ATRVIEW_MAX_BANKS = 4;
+
+/**
+ * Picks the banks that fit into an .atrview file. Banks used on the screen go first
+ * when there are too many, otherwise the project order is kept.
+ */
+function selectAtrViewBanks(banks: Record<string, CharacterBank>, screenRows: ScreenRow[]): CharacterBank[] {
+  const all = Object.values(banks);
+  if (all.length <= ATRVIEW_MAX_BANKS) return all;
+  const usedIds = new Set(screenRows.map((r) => r.bankId));
+  return [...all.filter((b) => usedIds.has(b.id)), ...all.filter((b) => !usedIds.has(b.id))].slice(
+    0,
+    ATRVIEW_MAX_BANKS
+  );
+}
+
+/**
+ * Lists what an .atrview file cannot hold and will be lost or changed on export.
+ */
+export function getAtrViewExportWarnings(state: {
+  banks: Record<string, CharacterBank>;
+  screenRows: ScreenRow[];
+}): string[] {
+  const { banks, screenRows } = state;
+  const warnings: string[] = [];
+
+  const saved = new Set(selectAtrViewBanks(banks, screenRows).map((b) => b.id));
+  const dropped = Object.values(banks).filter((b) => !saved.has(b.id));
+  if (dropped.length > 0) {
+    const names = dropped.map((b) => b.name).join(', ');
+    const affected = screenRows.filter((r) => !saved.has(r.bankId)).length;
+    warnings.push(
+      `Format mieści 4 banki. Pominięte: ${names}.` +
+        (affected > 0 ? ` Liczba wierszy, które dostaną inny bank: ${affected}.` : '')
+    );
+  }
+  if (new Set(screenRows.map((r) => r.mode)).size > 1) {
+    warnings.push(`Wszystkie wiersze dostaną tryb pierwszego wiersza (Antic ${screenRows[0].mode}).`);
+  }
+  const palettes = screenRows.map(({ colorRegisters: c }) =>
+    [c.COLBAK, c.COLPF0, c.COLPF1, c.COLPF2, c.COLPF3].join()
+  );
+  if (new Set(palettes).size > 1) {
+    warnings.push('Wszystkie wiersze dostaną kolory aktywnego wiersza.');
+  }
+  return warnings;
+}
+
 /**
  * Serializes the current application state into the Atari FontMaker .atrview JSON project format.
  */
@@ -247,12 +296,12 @@ export function serializeAtrView(state: {
   colorRegisters: ColorRegisters;
   activeBankId: string;
 }): string {
-  const bankList = Object.values(state.banks);
+  const bankList = selectAtrViewBanks(state.banks, state.screenRows);
   const bankMap = new Map<string, number>();
 
   // Map each bank in bankList to 1-based index (1..4)
   bankList.forEach((b, idx) => {
-    bankMap.set(b.id, Math.min(4, idx + 1));
+    bankMap.set(b.id, idx + 1);
   });
 
   // Prepare 4 banks in 4096-byte buffer
@@ -301,9 +350,9 @@ export function serializeAtrView(state: {
     }
   }
 
-  // Colors: 10 bytes: Mode 2 LUM (COLPF2), COLBAK, COLPF0, COLPF1, COLPF2, COLPF3, 16, 1A, B4, BA
+  // Colors: 10 bytes: Mode 2 LUM (COLPF1), COLBAK, COLPF0, COLPF1, COLPF2, COLPF3, 16, 1A, B4, BA
   const colorBytes = new Uint8Array([
-    state.colorRegisters.COLPF2 & 0xff,
+    state.colorRegisters.COLPF1 & 0xff,
     state.colorRegisters.COLBAK & 0xff,
     state.colorRegisters.COLPF0 & 0xff,
     state.colorRegisters.COLPF1 & 0xff,
@@ -360,12 +409,4 @@ export function exportAtrViewFile(
   document.body.removeChild(a);
 
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-/**
- * Reads and parses an .atrview file selected by the user.
- */
-export async function importAtrViewFile(file: File): Promise<ParsedAtrView> {
-  const text = await file.text();
-  return parseAtrView(text);
 }

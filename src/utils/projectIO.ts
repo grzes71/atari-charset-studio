@@ -305,17 +305,10 @@ export async function importAnyProjectFile(file: File): Promise<AnyProjectImport
     return { type: 'acs', project };
   }
 
-  if (isAtrViewJson(parsedObj) || file.name.toLowerCase().endsWith('.atrview')) {
+  if (isAtrViewJson(parsedObj)) {
     const project = parseAtrView(text);
     return { type: 'atrview', project };
   }
 
-  // If ambiguous, attempt ACS parse first, fallback to atrview
-  try {
-    const project = parseProject(text);
-    return { type: 'acs', project };
-  } catch {
-    const project = parseAtrView(text);
-    return { type: 'atrview', project };
-  }
+  throw new Error(`Plik „${file.name}” nie jest projektem Atari Charset Studio ani Atari FontMaker.`);
 }

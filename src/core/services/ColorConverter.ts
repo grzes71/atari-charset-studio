@@ -14,12 +14,10 @@ export class ColorConverter {
     const isInverse = (charCode & 0x80) !== 0;
 
     if (mode === 2) {
-      const bit = bitOrPair ? 1 : 0;
-      if (!isInverse) {
-        return bit === 1 ? registers.COLPF2 : registers.COLBAK;
-      } else {
-        return bit === 1 ? registers.COLBAK : registers.COLPF2;
-      }
+      // Hires: the background is COLPF2; lit pixels keep its hue and take only the luminance
+      // of COLPF1. COLBAK is visible only as the screen border.
+      const isLit = Boolean(bitOrPair) !== isInverse;
+      return isLit ? (registers.COLPF2 & 0xf0) | (registers.COLPF1 & 0x0f) : registers.COLPF2;
     }
 
     // Antic 4 and 5 (Multicolor)
