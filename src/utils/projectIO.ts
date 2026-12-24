@@ -86,7 +86,7 @@ export function serializeProject(
   const dto: StudioProjectDto = {
     format: 'atari-charset-studio',
     version: 1,
-    appVersion: '1.6.0',
+    appVersion: import.meta.env.VITE_APP_VERSION,
     createdAt: now,
     updatedAt: now,
     name: projectName || 'Atari Charset Project',

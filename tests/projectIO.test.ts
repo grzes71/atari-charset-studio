@@ -5,6 +5,7 @@ import {
   isStudioProjectJson,
   isAtrViewJson,
 } from '../src/utils/projectIO';
+import packageJson from '../package.json';
 import { CharacterBank, ScreenRow, ColorRegisters } from '../src/types';
 
 describe('Project IO - Native JSON Project (.json / .acs.json)', () => {
@@ -42,6 +43,16 @@ describe('Project IO - Native JSON Project (.json / .acs.json)', () => {
       },
     };
   };
+
+  it('records the version of the app that saved the project', () => {
+    const json = serializeProject({
+      banks: { a: createMockBank('a', 'A', 0) },
+      activeBankId: 'a',
+      screenRows: [createMockRow('row-0', 2, 'a', 0)],
+      colorRegisters: mockColorRegisters,
+    });
+    expect(JSON.parse(json).appVersion).toBe(packageJson.version);
+  });
 
   it('serializes and parses a complete project preserving all banks and screen rows (round-trip)', () => {
     const banks: Record<string, CharacterBank> = {
