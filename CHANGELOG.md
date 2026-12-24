@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.10.0 (2026-12-24)
+
+## What's Changed in PR #17 (feat: Add optional autosave and fix audit bugs)
+
+### 🚀 Features
+- feat: Add optional autosave in the browser (9f2ccef)
+
+### 🐛 Bug Fixes & Performance
+- fix: Fix audit bugs and match Antic 2 colours to hardware (769ea6e)
+
+
+**Merged by:** @grzes71
+
+
 ## v1.9.0 (2026-08-25)
 
 ## What's Changed in PR #16 (feat: UI Improvements)
