@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.12.0 (2026-12-24)
+
+## What's Changed in PR #19 (feat: Add .xex export)
+
+### 🚀 Features
+- feat: Add .xex export (fb54e92)
+
+
+**Merged by:** @grzes71
+
+
 ## v1.11.0 (2026-12-24)
 
 ## What's Changed in PR #18 (feat: Add MADS source export)
