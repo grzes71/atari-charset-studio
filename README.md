@@ -64,6 +64,7 @@
   * **Kompatybilność z Atari FontMaker (`.atrview`):** Bezproblemowa wymiana projektów z popularnym narzędziem fontmaker.
   * **Surowe pliki binarne (`.fnt` / `.rom` / `.bin`):** 1024-bajtowe zrzuty zestawów znaków dla assemblerów (MADS, Mac/65, CC65).
   * **Kod źródłowy MADS (`.asm`):** Fonty, mapa ekranu i kolory wierszy jako dane do dołączenia przez `icl`.
+  * **Program na Atari (`.xex`):** Mapa ekranu jako gotowy program do uruchomienia w emulatorze lub na prawdziwym Atari.
   * **Drag & Drop:** Inteligentne wczytywanie upuszczonych plików `.json`, `.atrview` oraz `.fnt`.
   * Wbudowany standardowy zestaw znaków Atari XL/XE OS ROM.
   * Pełna historia operacji **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`).
@@ -159,6 +160,9 @@ Aplikacja uruchomi się lokalnie pod adresem: **[http://localhost:3000](http://l
   * `screen_data`, `screen_width`, `screen_height`: kody ekranowe i wymiary.
   * `screen_mode`, `screen_font`: tryb ANTIC i starszy bajt adresu fontu dla każdego wiersza.
   * `color_bak`, `color_pf0`–`color_pf3`: kolory dla każdego wiersza.
+* **Program na Atari (.xex):** Przycisk **.xex** zapisuje program, który wyświetla mapę ekranu z fontami i kolorami każdego wiersza.
+  * Ekran może mieć najwyżej 240 linii (wiersz Antic 5 zajmuje 16 linii, pozostałe 8).
+  * Atari ma mało czasu na zmianę ustawień między wierszami. Gdy w jednym miejscu zmienia się naraz font, tło i wszystkie cztery kolory, w górnej linii wiersza mogą być widoczne pojedyncze piksele w starym kolorze. Aplikacja wypisuje wtedy numery takich wierszy.
 
 ---
 

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Download,
+  Play,
   Upload,
   RotateCcw,
   Undo2,
@@ -16,9 +17,10 @@ import {
 import { useStore } from 'zustand';
 import { useAppStore } from '../../store/appStore';
 import { autosave } from '../../store/autosave';
-import { exportFontBinary, importFontBinary } from '../../utils/fileIO';
+import { downloadBinary, exportFontBinary, importFontBinary } from '../../utils/fileIO';
 import { exportAtrViewFile, getAtrViewExportWarnings } from '../../utils/atrviewIO';
 import { exportProjectFile, importAnyProjectFile } from '../../utils/projectIO';
+import { generateXex } from '../../utils/xexExport';
 import { MadsExportDialog } from './MadsExportDialog';
 
 export const HeaderToolbar: React.FC = () => {
@@ -117,6 +119,23 @@ export const HeaderToolbar: React.FC = () => {
       },
       `${baseName}.atrview`
     );
+  };
+
+  // Export the screen map as a runnable Atari program
+  const handleExportXex = () => {
+    try {
+      const { data, imperfectRows } = generateXex({ banks, screenRows });
+      const baseName = banks[activeBankId]?.name.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() || 'atari_project';
+      downloadBinary(data, `${baseName}.xex`);
+      if (imperfectRows.length > 0) {
+        alert(
+          `Program zapisany, ale Atari nie zdąży zmienić wszystkich kolorów na początku wierszy: ${imperfectRows.join(', ')}. ` +
+            'W ich górnej linii mogą być widoczne pojedyncze piksele w kolorze z wiersza powyżej.'
+        );
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Błąd podczas eksportu programu .xex.');
+    }
   };
 
   // Handle project file selection (.json or .atrview, detected from the content)
@@ -340,6 +359,14 @@ export const HeaderToolbar: React.FC = () => {
           >
             <FileCode className="w-3.5 h-3.5 text-amber-400" />
             <span className="hidden sm:inline">.asm</span>
+          </button>
+          <button
+            onClick={handleExportXex}
+            title="Zapisz mapę ekranu jako program na Atari (.xex)"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 ml-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700 text-xs font-medium transition"
+          >
+            <Play className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">.xex</span>
           </button>
         </div>
 
