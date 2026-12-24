@@ -4,9 +4,6 @@ import {
   setBit,
   getBitPair,
   setBitPair,
-  shiftGlyph as bitwiseShift,
-  flipHorizontal as bitwiseFlipH,
-  flipVertical as bitwiseFlipV,
   invertGlyph as bitwiseInvert,
 } from '../../utils/bitwiseHelpers';
 
@@ -88,45 +85,6 @@ export class GlyphManipulator {
     const current = new Uint8Array(bankData.subarray(offset, offset + 8));
     const inverted = bitwiseInvert(current);
     this.setGlyphBytes(bankData, safeIndex, inverted);
-  }
-
-  /**
-   * Shifts glyph in given direction.
-   */
-  static shiftGlyph(
-    bankData: Uint8Array,
-    charIndex: number,
-    direction: 'up' | 'down' | 'left' | 'right',
-    wrap: boolean,
-    mode: AnticMode
-  ): void {
-    const safeIndex = Math.max(0, Math.min(127, charIndex));
-    const offset = safeIndex * 8;
-    const current = new Uint8Array(bankData.subarray(offset, offset + 8));
-    const shifted = bitwiseShift(current, direction, wrap, mode);
-    this.setGlyphBytes(bankData, safeIndex, shifted);
-  }
-
-  /**
-   * Flips glyph horizontally.
-   */
-  static flipHorizontal(bankData: Uint8Array, charIndex: number, mode: AnticMode): void {
-    const safeIndex = Math.max(0, Math.min(127, charIndex));
-    const offset = safeIndex * 8;
-    const current = new Uint8Array(bankData.subarray(offset, offset + 8));
-    const flipped = bitwiseFlipH(current, mode);
-    this.setGlyphBytes(bankData, safeIndex, flipped);
-  }
-
-  /**
-   * Flips glyph vertically.
-   */
-  static flipVertical(bankData: Uint8Array, charIndex: number): void {
-    const safeIndex = Math.max(0, Math.min(127, charIndex));
-    const offset = safeIndex * 8;
-    const current = new Uint8Array(bankData.subarray(offset, offset + 8));
-    const flipped = bitwiseFlipV(current);
-    this.setGlyphBytes(bankData, safeIndex, flipped);
   }
 
   /**

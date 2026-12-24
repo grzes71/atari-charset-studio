@@ -9,7 +9,7 @@ export interface CharsetSheetRenderOptions {
   bankData: Uint8Array;
   mode: AnticMode;
   registers: ColorRegisters;
-  selectedIndex: number;
+  selectedIndices: number[];
   scale?: number;
   viewRange?: CharsetViewRange;
   isInverseActive?: boolean;
@@ -22,7 +22,7 @@ export class CharsetSheetRenderer {
       bankData,
       mode,
       registers,
-      selectedIndex,
+      selectedIndices,
       scale = 2,
       viewRange = 'standard',
       isInverseActive = false,
@@ -85,8 +85,8 @@ export class CharsetSheetRenderer {
 
       // Highlight selected character
       const isSelected = isFull256
-        ? (glyphIndex === selectedIndex && ((charCode >= 128) === isInverseActive))
-        : glyphIndex === selectedIndex;
+        ? (selectedIndices.includes(glyphIndex) && ((charCode >= 128) === isInverseActive))
+        : selectedIndices.includes(glyphIndex);
 
       if (isSelected) {
         ctx.strokeStyle = '#f59e0b'; // Amber-500

@@ -7,10 +7,11 @@ import {
   PaletteApplyMode,
   ScreenPaintMode,
   ScreenRow,
+  TileLayout,
   ToolMode,
 } from '../types';
 import { getDefaultRomFontCopy } from '../utils/defaultRomFont';
-import { GlyphManipulator } from '../core/services/GlyphManipulator';
+import { TileManipulator } from '../core/services/TileManipulator';
 
 interface HistorySnapshot {
   banks: Record<string, CharacterBank>; // cloned buffers
@@ -41,7 +42,10 @@ export interface AppState {
   isInverseActive: boolean;
   selectedRowIndex: number;
   selectedColIndex: number;
+  /** 8 bytes for a character, 32 for a tile. */
   clipboard: Uint8Array | null;
+  isTileMode: boolean;
+  tileLayout: TileLayout;
 
   revision: number;
 
@@ -54,6 +58,8 @@ export interface AppState {
   setPaintTool: (tool: ToolMode) => void;
   setScreenPaintMode: (mode: ScreenPaintMode) => void;
   setIsInverseActive: (inverse: boolean) => void;
+  setIsTileMode: (isTileMode: boolean) => void;
+  setTileLayout: (layout: TileLayout) => void;
   setSelectedCell: (row: number, col: number) => void;
   setPaletteApplyMode: (mode: PaletteApplyMode) => void;
   applyCurrentPalette: (mode?: PaletteApplyMode) => void;
@@ -74,6 +80,8 @@ export interface AppState {
 
   // Screen row editing
   setScreenChar: (rowIndex: number, colIndex: number, charCode: number) => void;
+  /** Puts the selected character, or the whole 2x2 tile, on the screen map. */
+  stampSelection: (rowIndex: number, colIndex: number) => void;
   typeScreenText: (text: string) => void;
   setRowMode: (rowIndex: number, mode: AnticMode) => void;
   setRowBank: (rowIndex: number, bankId: string) => void;
@@ -104,6 +112,13 @@ export interface AppState {
   snapshotHistory: () => void;
   undo: () => void;
   redo: () => void;
+}
+
+/** The characters being edited: the selected one, or the four of its 2x2 tile. */
+export function getEditedChars(state: Pick<AppState, 'selectedCharIndex' | 'isTileMode' | 'tileLayout'>): number[] {
+  return state.isTileMode
+    ? TileManipulator.getTileChars(state.selectedCharIndex, state.tileLayout)
+    : [state.selectedCharIndex];
 }
 
 const DEFAULT_BANK_ID = 'bank-0';
@@ -210,6 +225,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedRowIndex: 0,
   selectedColIndex: 0,
   clipboard: null,
+  isTileMode: false,
+  tileLayout: 'sheet',
 
   revision: 0,
   undoStack: [],
@@ -225,6 +242,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setScreenPaintMode: (mode) => set({ screenPaintMode: mode }),
 
   setIsInverseActive: (inverse) => set({ isInverseActive: inverse }),
+
+  setIsTileMode: (isTileMode) => set({ isTileMode }),
+
+  setTileLayout: (layout) => set({ tileLayout: layout }),
 
   setSelectedCell: (row, col) => {
     const clampedRow = Math.max(0, Math.min(get().screenRows.length - 1, row));
@@ -340,7 +361,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setGlyphPixel: (x, y, value) => {
-    const { banks, activeBankId, selectedCharIndex, activeColorBitPair, paintTool } = get();
+    const { banks, activeBankId, activeColorBitPair, paintTool } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
 
@@ -356,9 +377,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     }
 
-    GlyphManipulator.setPixel(
+    TileManipulator.setPixel(
       bank.data,
-      selectedCharIndex,
+      getEditedChars(get()),
       x,
       y,
       targetVal,
@@ -369,66 +390,67 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   clearGlyph: () => {
-    const { banks, activeBankId, selectedCharIndex, snapshotHistory } = get();
+    const { banks, activeBankId, snapshotHistory } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
     snapshotHistory();
-    GlyphManipulator.clearGlyph(bank.data, selectedCharIndex);
+    TileManipulator.clear(bank.data, getEditedChars(get()));
     set((state) => ({ revision: state.revision + 1 }));
   },
 
   invertGlyph: () => {
-    const { banks, activeBankId, selectedCharIndex, snapshotHistory } = get();
+    const { banks, activeBankId, snapshotHistory } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
     snapshotHistory();
-    GlyphManipulator.invertGlyph(bank.data, selectedCharIndex);
+    TileManipulator.invert(bank.data, getEditedChars(get()));
     set((state) => ({ revision: state.revision + 1 }));
   },
 
   shiftGlyph: (direction, wrap) => {
-    const { banks, activeBankId, selectedCharIndex, selectedRowIndex, screenRows, snapshotHistory } = get();
+    const { banks, activeBankId, selectedRowIndex, screenRows, snapshotHistory } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
     snapshotHistory();
     const mode = screenRows[selectedRowIndex]?.mode || 2;
-    GlyphManipulator.shiftGlyph(bank.data, selectedCharIndex, direction, wrap, mode);
+    TileManipulator.shift(bank.data, getEditedChars(get()), direction, wrap, mode);
     set((state) => ({ revision: state.revision + 1 }));
   },
 
   flipGlyphHorizontal: () => {
-    const { banks, activeBankId, selectedCharIndex, selectedRowIndex, screenRows, snapshotHistory } = get();
+    const { banks, activeBankId, selectedRowIndex, screenRows, snapshotHistory } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
     snapshotHistory();
     const mode = screenRows[selectedRowIndex]?.mode || 2;
-    GlyphManipulator.flipHorizontal(bank.data, selectedCharIndex, mode);
+    TileManipulator.flipHorizontal(bank.data, getEditedChars(get()), mode);
     set((state) => ({ revision: state.revision + 1 }));
   },
 
   flipGlyphVertical: () => {
-    const { banks, activeBankId, selectedCharIndex, snapshotHistory } = get();
+    const { banks, activeBankId, selectedRowIndex, screenRows, snapshotHistory } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
     snapshotHistory();
-    GlyphManipulator.flipVertical(bank.data, selectedCharIndex);
+    const mode = screenRows[selectedRowIndex]?.mode || 2;
+    TileManipulator.flipVertical(bank.data, getEditedChars(get()), mode);
     set((state) => ({ revision: state.revision + 1 }));
   },
 
   copyGlyph: () => {
-    const { banks, activeBankId, selectedCharIndex } = get();
+    const { banks, activeBankId } = get();
     const bank = banks[activeBankId];
     if (!bank) return;
-    const copy = GlyphManipulator.copyGlyph(bank.data, selectedCharIndex);
+    const copy = TileManipulator.copy(bank.data, getEditedChars(get()));
     set({ clipboard: copy });
   },
 
   pasteGlyph: () => {
-    const { banks, activeBankId, selectedCharIndex, clipboard, snapshotHistory } = get();
+    const { banks, activeBankId, clipboard, snapshotHistory } = get();
     const bank = banks[activeBankId];
-    if (!bank || !clipboard) return;
+    if (!bank || clipboard?.length !== getEditedChars(get()).length * 8) return;
     snapshotHistory();
-    GlyphManipulator.pasteGlyph(bank.data, selectedCharIndex, clipboard);
+    TileManipulator.paste(bank.data, getEditedChars(get()), clipboard);
     set((state) => ({ revision: state.revision + 1 }));
   },
 
@@ -437,6 +459,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (rowIndex < 0 || rowIndex >= screenRows.length || colIndex < 0 || colIndex >= 40) return;
 
     screenRows[rowIndex].charData[colIndex] = charCode & 0xff;
+    set((state) => ({ revision: state.revision + 1 }));
+  },
+
+  stampSelection: (rowIndex, colIndex) => {
+    const { screenRows, isInverseActive } = get();
+    const chars = getEditedChars(get());
+    const side = Math.sqrt(chars.length);
+    chars.forEach((char, i) => {
+      const row = screenRows[rowIndex + Math.floor(i / side)];
+      const col = colIndex + (i % side);
+      if (row && col >= 0 && col < 40) row.charData[col] = isInverseActive ? char | 0x80 : char;
+    });
     set((state) => ({ revision: state.revision + 1 }));
   },
 

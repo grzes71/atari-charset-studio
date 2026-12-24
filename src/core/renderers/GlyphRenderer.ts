@@ -14,7 +14,44 @@ export interface GlyphRenderOptions {
   hoverPixel?: { x: number; y: number } | null;
 }
 
+export interface GlyphBlockRenderOptions extends Omit<GlyphRenderOptions, 'glyphBytes'> {
+  /** One glyph, or the four of a 2x2 tile from left to right and top to bottom. */
+  glyphs: Uint8Array[];
+}
+
 export class GlyphRenderer {
+  static renderBlock({ glyphs, ctx, width, height, hoverPixel, ...rest }: GlyphBlockRenderOptions): void {
+    const side = Math.sqrt(glyphs.length);
+    const glyphWidth = width / side;
+    const glyphHeight = height / side;
+    const cols = rest.mode === 2 ? 8 : 4;
+
+    glyphs.forEach((glyphBytes, i) => {
+      const column = i % side;
+      const row = Math.floor(i / side);
+      ctx.save();
+      ctx.translate(column * glyphWidth, row * glyphHeight);
+      this.render({
+        ...rest,
+        ctx,
+        glyphBytes,
+        width: glyphWidth,
+        height: glyphHeight,
+        hoverPixel: hoverPixel && { x: hoverPixel.x - column * cols, y: hoverPixel.y - row * 8 },
+      });
+      ctx.restore();
+    });
+
+    // Mark where one character ends and the next begins.
+    if (rest.showGrid) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.7)';
+      for (let i = 1; i < side; i++) {
+        ctx.fillRect(i * glyphWidth - 1, 0, 2, height);
+        ctx.fillRect(0, i * glyphHeight - 1, width, 2);
+      }
+    }
+  }
+
   static render(options: GlyphRenderOptions): void {
     const {
       ctx,
