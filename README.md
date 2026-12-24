@@ -60,6 +60,7 @@
   * Dynamiczne dodawanie, usuwanie, przestawianie i wypełnianie wierszy.
 * 💾 **Wszechstronny Import i Eksport:**
   * **Natywny projekt JSON (`.json`):** Pełny zapis i odczyt projektu (wszystkie banki, cała Display List, kolory wierszy, stan edytora).
+  * **Autozapis (opcja):** Po zaznaczeniu pola *Autozapis* projekt zapisuje się w pamięci przeglądarki i wraca po odświeżeniu strony. Wyłączenie opcji usuwa zapisaną kopię.
   * **Kompatybilność z Atari FontMaker (`.atrview`):** Bezproblemowa wymiana projektów z popularnym narzędziem fontmaker.
   * **Surowe pliki binarne (`.fnt` / `.rom` / `.bin`):** 1024-bajtowe zrzuty zestawów znaków dla assemblerów (MADS, Mac/65, CC65).
   * **Drag & Drop:** Inteligentne wczytywanie upuszczonych plików `.json`, `.atrview` oraz `.fnt`.

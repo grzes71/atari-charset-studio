@@ -804,7 +804,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       screenRows: newRows.length > 0 ? newRows : state.screenRows,
       colorRegisters: { ...(project.colorRegisters || DEFAULT_COLOR_REGISTERS) },
       paletteApplyMode: project.paletteApplyMode || state.paletteApplyMode,
-      selectedRowIndex: editorState?.selectedRowIndex ?? 0,
+      selectedRowIndex: Math.min(
+        editorState?.selectedRowIndex ?? 0,
+        (newRows.length > 0 ? newRows : state.screenRows).length - 1
+      ),
       selectedColIndex: editorState?.selectedColIndex ?? 0,
       selectedCharIndex: editorState?.selectedCharIndex ?? 0,
       activeColorBitPair: editorState?.activeColorBitPair ?? state.activeColorBitPair,

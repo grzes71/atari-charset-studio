@@ -13,7 +13,9 @@ import {
   Save,
   FolderOpen,
 } from 'lucide-react';
+import { useStore } from 'zustand';
 import { useAppStore } from '../../store/appStore';
+import { autosave } from '../../store/autosave';
 import { exportFontBinary, importFontBinary } from '../../utils/fileIO';
 import { exportAtrViewFile, importAtrViewFile } from '../../utils/atrviewIO';
 import { exportProjectFile, importAnyProjectFile } from '../../utils/projectIO';
@@ -45,6 +47,16 @@ export const HeaderToolbar: React.FC = () => {
     undoStack,
     redoStack,
   } = useAppStore();
+
+  const autosaveState = useStore(autosave.store);
+  const autosaveTitle =
+    autosaveState.status === 'error'
+      ? 'Autozapis nie działa: przeglądarka odmówiła zapisu lub odczytu kopii. Zapisz projekt do pliku .json.'
+      : autosaveState.enabled
+      ? `Projekt zapisuje się w tej przeglądarce${
+          autosaveState.savedAt ? ` (ostatnio o ${autosaveState.savedAt.toLocaleTimeString('pl-PL')})` : ''
+        }. Wyłączenie usuwa zapisaną kopię.`
+      : 'Zapisuj projekt automatycznie w tej przeglądarce i przywracaj go po odświeżeniu strony';
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const atrviewInputRef = useRef<HTMLInputElement>(null);
@@ -327,6 +339,22 @@ export const HeaderToolbar: React.FC = () => {
             <span className="hidden sm:inline">.fnt</span>
           </button>
         </div>
+
+        {/* Autosave toggle */}
+        <label
+          title={autosaveTitle}
+          className={`flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium cursor-pointer select-none ${
+            autosaveState.status === 'error' ? 'text-red-400' : 'text-zinc-300'
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={autosaveState.enabled}
+            onChange={(e) => autosaveState.setEnabled(e.target.checked)}
+            className="rounded bg-zinc-800 border-zinc-700 accent-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+          />
+          <span>{autosaveState.status === 'error' ? 'Autozapis: błąd' : 'Autozapis'}</span>
+        </label>
       </div>
     </header>
   );
