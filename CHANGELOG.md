@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.13.1 (2026-12-24)
+
+## What's Changed in PR #21 (fix: Bundle fonts, add licence and icon, and update vulnerable tools)
+
+### 🐛 Bug Fixes & Performance
+- fix: Bundle fonts, add licence and icon, and update vulnerable tools (9126dbd)
+
+
+**Merged by:** @grzes71
+
+
 ## v1.13.0 (2026-12-24)
 
 ## What's Changed in PR #20 (feat: Add 2x2 tile editor)
