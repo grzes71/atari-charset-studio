@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Download,
   Upload,
@@ -19,6 +19,7 @@ import { autosave } from '../../store/autosave';
 import { exportFontBinary, importFontBinary } from '../../utils/fileIO';
 import { exportAtrViewFile, getAtrViewExportWarnings } from '../../utils/atrviewIO';
 import { exportProjectFile, importAnyProjectFile } from '../../utils/projectIO';
+import { MadsExportDialog } from './MadsExportDialog';
 
 export const HeaderToolbar: React.FC = () => {
   const {
@@ -57,6 +58,8 @@ export const HeaderToolbar: React.FC = () => {
           autosaveState.savedAt ? ` (ostatnio o ${autosaveState.savedAt.toLocaleTimeString('pl-PL')})` : ''
         }. Wyłączenie usuwa zapisaną kopię.`
       : 'Zapisuj projekt automatycznie w tej przeglądarce i przywracaj go po odświeżeniu strony';
+
+  const [isMadsOpen, setIsMadsOpen] = useState(false);
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const atrviewInputRef = useRef<HTMLInputElement>(null);
@@ -330,6 +333,14 @@ export const HeaderToolbar: React.FC = () => {
             <Download className="w-3.5 h-3.5 text-sky-400" />
             <span className="hidden sm:inline">.fnt</span>
           </button>
+          <button
+            onClick={() => setIsMadsOpen(true)}
+            title="Eksportuj fonty, ekran i kolory jako kod źródłowy MADS (.asm)"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 ml-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700 text-xs font-medium transition"
+          >
+            <FileCode className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden sm:inline">.asm</span>
+          </button>
         </div>
 
         {/* Autosave toggle */}
@@ -348,6 +359,13 @@ export const HeaderToolbar: React.FC = () => {
           <span>{autosaveState.status === 'error' ? 'Autozapis: błąd' : 'Autozapis'}</span>
         </label>
       </div>
+
+      {isMadsOpen && (
+        <MadsExportDialog
+          filename={`${banks[activeBankId]?.name.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() || 'atari_project'}.asm`}
+          onClose={() => setIsMadsOpen(false)}
+        />
+      )}
     </header>
   );
 };

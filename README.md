@@ -63,6 +63,7 @@
   * **Autozapis (opcja):** Po zaznaczeniu pola *Autozapis* projekt zapisuje się w pamięci przeglądarki i wraca po odświeżeniu strony. Wyłączenie opcji usuwa zapisaną kopię.
   * **Kompatybilność z Atari FontMaker (`.atrview`):** Bezproblemowa wymiana projektów z popularnym narzędziem fontmaker.
   * **Surowe pliki binarne (`.fnt` / `.rom` / `.bin`):** 1024-bajtowe zrzuty zestawów znaków dla assemblerów (MADS, Mac/65, CC65).
+  * **Kod źródłowy MADS (`.asm`):** Fonty, mapa ekranu i kolory wierszy jako dane do dołączenia przez `icl`.
   * **Drag & Drop:** Inteligentne wczytywanie upuszczonych plików `.json`, `.atrview` oraz `.fnt`.
   * Wbudowany standardowy zestaw znaków Atari XL/XE OS ROM.
   * Pełna historia operacji **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`).
@@ -153,6 +154,11 @@ Aplikacja uruchomi się lokalnie pod adresem: **[http://localhost:3000](http://l
 * **Pojedyncze Pliki Binarne (.fnt / .rom):**
   * **Pobierz .fnt:** Zapisuje aktywny bank jako surowy zrzut binarny 1024B (128 znaków x 8 bajtów).
   * **Wczytaj .fnt:** Tworzy nowy bank ze wskazanego pliku binarnego. Font 2048 B wczytuje się jako dwa banki.
+* **Kod źródłowy MADS (.asm):** Przycisk **.asm** otwiera okno z wyborem danych, podglądem, kopiowaniem i pobieraniem. Plik zawiera same dane, bez `org` i kodu:
+  * `font_<nazwa>`: font (1024 B) wyrównany do 1 KB, więc jego adres można wpisać do `CHBASE`.
+  * `screen_data`, `screen_width`, `screen_height`: kody ekranowe i wymiary.
+  * `screen_mode`, `screen_font`: tryb ANTIC i starszy bajt adresu fontu dla każdego wiersza.
+  * `color_bak`, `color_pf0`–`color_pf3`: kolory dla każdego wiersza.
 
 ---
 
