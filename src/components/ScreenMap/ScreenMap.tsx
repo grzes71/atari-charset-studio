@@ -18,7 +18,8 @@ interface RowCanvasProps {
   rowIndex: number;
   scale?: number;
   /** True while a brush stroke is in progress; shared by all rows so a stroke can cross them. */
-  strokeRef: React.MutableRefObject<boolean>;
+  /** The cell where the current paint stroke started, or null between strokes. */
+  strokeRef: React.MutableRefObject<{ row: number; col: number } | null>;
 }
 
 const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5, strokeRef }) => {
@@ -28,15 +29,14 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5, strokeRef 
     screenRows,
     banks,
     colorRegisters,
-    selectedCharIndex,
     setSelectedCharIndex,
-    isInverseActive,
     setIsInverseActive,
     setActiveBank,
     selectedRowIndex,
     selectedColIndex,
     setSelectedCell,
-    setScreenChar,
+    stampSelection,
+    isTileMode,
     screenPaintMode,
     revision,
     snapshotHistory,
@@ -103,20 +103,24 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5, strokeRef 
 
     if (screenPaintMode === 'glyph') {
       snapshotHistory();
-      strokeRef.current = true;
-      const charCode = isInverseActive ? selectedCharIndex | 0x80 : selectedCharIndex;
-      setScreenChar(rowIndex, col, charCode);
+      strokeRef.current = { row: rowIndex, col };
+      stampSelection(rowIndex, col);
     }
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!strokeRef.current || screenPaintMode !== 'glyph') return;
+    const start = strokeRef.current;
+    if (!start || screenPaintMode !== 'glyph') return;
     const col = getColFromEvent(e);
     if (col === null) return;
 
-    setSelectedCell(rowIndex, col);
-    const charCode = isInverseActive ? selectedCharIndex | 0x80 : selectedCharIndex;
-    setScreenChar(rowIndex, col, charCode);
+    // Tiles painted in one stroke line up with the first one instead of covering each other.
+    const step = isTileMode ? 2 : 1;
+    const snap = (value: number, origin: number) => origin + Math.floor((value - origin) / step) * step;
+    const targetRow = snap(rowIndex, start.row);
+    const targetCol = snap(col, start.col);
+    setSelectedCell(targetRow, targetCol);
+    stampSelection(targetRow, targetCol);
   };
 
   if (!row || !bank) return null;
@@ -144,7 +148,7 @@ const RowCanvas: React.FC<RowCanvasProps> = ({ rowIndex, scale = 2.5, strokeRef 
 };
 
 export const ScreenMap: React.FC = () => {
-  const strokeRef = useRef(false);
+  const strokeRef = useRef<{ row: number; col: number } | null>(null);
   const [textInput, setTextInput] = useState('');
   const [viewTab, setViewTab] = useState<'screen' | 'displayList'>('screen');
   const [zoomScale, setZoomScale] = useState<number>(2.5); // Default 125% (800px)
@@ -177,7 +181,7 @@ export const ScreenMap: React.FC = () => {
   // A stroke ends wherever the button is released, also outside the map.
   useEffect(() => {
     const endStroke = () => {
-      strokeRef.current = false;
+      strokeRef.current = null;
     };
     window.addEventListener('mouseup', endStroke);
     window.addEventListener('blur', endStroke);

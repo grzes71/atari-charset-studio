@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Grid } from 'lucide-react';
-import { useAppStore } from '../../store/appStore';
+import { getEditedChars, useAppStore } from '../../store/appStore';
 import { CharsetSheetRenderer } from '../../core/renderers/CharsetSheetRenderer';
 import { atariByteToHex } from '../../utils/atariColorLUT';
 
@@ -19,6 +19,8 @@ export const CharsetSheet: React.FC = () => {
     colorRegisters,
     isInverseActive,
     setIsInverseActive,
+    isTileMode,
+    tileLayout,
     revision,
   } = useAppStore();
 
@@ -39,12 +41,12 @@ export const CharsetSheet: React.FC = () => {
       bankData: activeBank.data,
       mode: activeRowMode,
       registers: colorRegisters,
-      selectedIndex: selectedCharIndex,
+      selectedIndices: getEditedChars({ selectedCharIndex, isTileMode, tileLayout }),
       scale,
       viewRange: 'full256',
       isInverseActive,
     });
-  }, [activeBank, activeRowMode, colorRegisters, selectedCharIndex, isInverseActive, revision]);
+  }, [activeBank, activeRowMode, colorRegisters, selectedCharIndex, isTileMode, tileLayout, isInverseActive, revision]);
 
   useEffect(() => {
     renderSheet();

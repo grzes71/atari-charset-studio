@@ -28,6 +28,9 @@ export type BitPair = 0 | 1 | 2 | 3;
 
 export type ToolMode = 'draw' | 'erase' | 'fill' | 'picker';
 
+/** Which characters form a 2x2 tile: neighbours in the 16-column sheet, or four in a row. */
+export type TileLayout = 'sheet' | 'consecutive';
+
 export type ScreenPaintMode = 'glyph' | 'text';
 
 export interface ClipboardGlyph {

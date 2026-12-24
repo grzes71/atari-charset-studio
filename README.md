@@ -122,7 +122,11 @@ Aplikacja uruchomi się lokalnie pod adresem: **[http://localhost:3000](http://l
   * Strzałki: przesunięcie pikseli w górę/dół/lewo/prawo (zaznacz opcję *Zawijaj*, aby piksele wychodzące za krawędź pojawiały się z drugiej strony).
   * *Odbij H / Odbij V*: lustrzane odbicie w poziomie lub pionie.
   * *Odwróć*: negacja wszystkich pikseli (NOT).
-  * *Kopiuj / Wklej*: kopiowanie 8 bajtów glifu do schowka aplikacji.
+  * *Kopiuj / Wklej*: kopiowanie 8 bajtów glifu (lub 32 bajtów kafla) do schowka aplikacji.
+* **Kafel 2x2:** Po zaznaczeniu tego pola rysujesz cztery znaki jako jeden obrazek (16x16 pikseli, a w Antic 4 i 5 8x16).
+  * Kafel zawiera wybrany znak. Układ *Jak w zestawie* bierze znaki leżące obok siebie w zestawie (n, n+1, n+16, n+17), a *Kolejne znaki* bierze n, n+1, n+2, n+3.
+  * Wszystkie narzędzia transformacji działają na całym kaflu.
+  * Pędzel na mapie ekranu stawia cały kafel. Kafle malowane jednym ruchem układają się obok siebie.
 
 ### 3. Podgląd Banku (Charset Sheet)
 * Wyświetla 128 znaków banku w siatce 16x8.

@@ -13,9 +13,9 @@ import {
   Eraser,
   PenTool,
 } from 'lucide-react';
-import { useAppStore } from '../../store/appStore';
+import { getEditedChars, useAppStore } from '../../store/appStore';
 import { GlyphRenderer } from '../../core/renderers/GlyphRenderer';
-import { AnticMode, BitPair } from '../../types';
+import { AnticMode, BitPair, TileLayout } from '../../types';
 import { atariByteToHex } from '../../utils/atariColorLUT';
 
 export const GlyphEditor: React.FC = () => {
@@ -47,6 +47,10 @@ export const GlyphEditor: React.FC = () => {
     copyGlyph,
     pasteGlyph,
     clipboard,
+    isTileMode,
+    setIsTileMode,
+    tileLayout,
+    setTileLayout,
     snapshotHistory,
     revision,
   } = useAppStore();
@@ -54,8 +58,12 @@ export const GlyphEditor: React.FC = () => {
   const activeBank = banks[activeBankId];
   const activeRowMode = screenRows[selectedRowIndex]?.mode || 2;
   const isMulticolor = activeRowMode !== 2;
-  const cols = isMulticolor ? 4 : 8;
-  const rows = 8;
+  const editedChars = getEditedChars({ selectedCharIndex, isTileMode, tileLayout });
+  const side = isTileMode ? 2 : 1;
+  const charCols = isMulticolor ? 4 : 8;
+  const cols = charCols * side;
+  const rows = 8 * side;
+  const canPaste = clipboard?.length === editedChars.length * 8;
 
   // Render magnified glyph
   const renderCanvas = useCallback(() => {
@@ -64,14 +72,17 @@ export const GlyphEditor: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const offset = selectedCharIndex * 8;
-    const glyphBytes = activeBank.data.subarray(offset, offset + 8);
-
-    GlyphRenderer.render({
-      ctx,
-      glyphBytes,
+    const block = {
+      glyphs: getEditedChars({ selectedCharIndex, isTileMode, tileLayout }).map((char) =>
+        activeBank.data.subarray(char * 8, char * 8 + 8)
+      ),
       mode: activeRowMode,
       registers: colorRegisters,
+    };
+
+    GlyphRenderer.renderBlock({
+      ...block,
+      ctx,
       width: canvas.width,
       height: canvas.height,
       showGrid: true,
@@ -83,18 +94,16 @@ export const GlyphEditor: React.FC = () => {
     if (previewCanvas) {
       const pCtx = previewCanvas.getContext('2d');
       if (pCtx) {
-        GlyphRenderer.render({
+        GlyphRenderer.renderBlock({
+          ...block,
           ctx: pCtx,
-          glyphBytes,
-          mode: activeRowMode,
-          registers: colorRegisters,
           width: previewCanvas.width,
           height: previewCanvas.height,
           showGrid: false,
         });
       }
     }
-  }, [activeBank, selectedCharIndex, activeRowMode, colorRegisters, hoverPixel, revision]);
+  }, [activeBank, selectedCharIndex, isTileMode, tileLayout, activeRowMode, colorRegisters, hoverPixel, revision]);
 
   useEffect(() => {
     renderCanvas();
@@ -167,10 +176,10 @@ export const GlyphEditor: React.FC = () => {
         <div className="flex items-center gap-2">
           <PenTool className="w-4 h-4 text-amber-400" />
           <h2 className="text-sm font-semibold text-zinc-100 uppercase tracking-wide">
-            Edytor Znaku #{selectedCharIndex}
+            {isTileMode ? 'Edytor Kafla 2x2' : `Edytor Znaku #${selectedCharIndex}`}
           </h2>
           <span className="font-mono text-xs px-2 py-0.5 rounded bg-zinc-800 text-amber-400 border border-zinc-700">
-            ${selectedCharIndex.toString(16).toUpperCase().padStart(2, '0')}
+            {editedChars.map((char) => `$${char.toString(16).toUpperCase().padStart(2, '0')}`).join(' ')}
           </span>
         </div>
 
@@ -211,6 +220,33 @@ export const GlyphEditor: React.FC = () => {
         </div>
       </div>
 
+      {/* Single character or 2x2 tile */}
+      <div className="flex items-center justify-between bg-zinc-900/90 p-1.5 rounded-lg border border-zinc-800">
+        <label
+          className="flex items-center gap-1.5 ml-1 text-xs text-zinc-300 font-medium cursor-pointer select-none"
+          title="Edytuj cztery znaki jako jeden obrazek i maluj nimi mapę ekranu"
+        >
+          <input
+            type="checkbox"
+            checked={isTileMode}
+            onChange={(e) => setIsTileMode(e.target.checked)}
+            className="rounded bg-zinc-800 border-zinc-700 accent-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+          />
+          <span>Kafel 2x2</span>
+        </label>
+        <select
+          value={tileLayout}
+          onChange={(e) => setTileLayout(e.target.value as TileLayout)}
+          disabled={!isTileMode}
+          aria-label="Układ znaków w kaflu"
+          title="Które znaki tworzą kafel"
+          className="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 disabled:opacity-40"
+        >
+          <option value="sheet">Jak w zestawie (n, n+1, n+16, n+17)</option>
+          <option value="consecutive">Kolejne znaki (n … n+3)</option>
+        </select>
+      </div>
+
       {/* Main Drawing Canvas & Color Palette for Multicolor */}
       <div className="flex flex-col items-center gap-3">
         <div className="relative group">
@@ -226,7 +262,7 @@ export const GlyphEditor: React.FC = () => {
             className="border-2 border-zinc-700 hover:border-amber-500/60 rounded-lg shadow-2xl bg-zinc-950 cursor-crosshair transition-colors"
           />
           <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-zinc-900/90 border border-zinc-700 text-[10px] font-mono text-zinc-400 pointer-events-none">
-            {isMulticolor ? '4x8 (2bpp)' : '8x8 (1bpp)'}
+            {cols}x{rows} ({isMulticolor ? '2bpp' : '1bpp'})
           </div>
         </div>
 
@@ -359,7 +395,7 @@ export const GlyphEditor: React.FC = () => {
           </button>
           <button
             onClick={invertGlyph}
-            title="Odwróć bity znaku"
+            title="Odwróć bity"
             className="flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-amber-400 transition"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -370,7 +406,7 @@ export const GlyphEditor: React.FC = () => {
         <div className="grid grid-cols-3 gap-1.5">
           <button
             onClick={copyGlyph}
-            title="Kopiuj znak do schowka"
+            title="Kopiuj do schowka"
             className="flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-sky-400 transition"
           >
             <Copy className="w-3.5 h-3.5" />
@@ -378,8 +414,12 @@ export const GlyphEditor: React.FC = () => {
           </button>
           <button
             onClick={pasteGlyph}
-            disabled={!clipboard}
-            title="Wklej znak ze schowka"
+            disabled={!canPaste}
+            title={
+              clipboard && !canPaste
+                ? `W schowku jest ${clipboard.length === 8 ? 'pojedynczy znak' : 'kafel 2x2'}. Przełącz tryb, aby wkleić.`
+                : 'Wklej ze schowka'
+            }
             className="flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-sky-400 disabled:opacity-30 disabled:cursor-not-allowed transition"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
@@ -387,7 +427,7 @@ export const GlyphEditor: React.FC = () => {
           </button>
           <button
             onClick={clearGlyph}
-            title="Wyczyść cały znak"
+            title={isTileMode ? 'Wyczyść cały kafel' : 'Wyczyść cały znak'}
             className="flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-red-400 transition"
           >
             <Trash2 className="w-3.5 h-3.5" />
